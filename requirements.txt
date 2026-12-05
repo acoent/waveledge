@@ -1,0 +1,12 @@
+# Windows x64 / CPython 3.13 runtime. Only the Qt essentials are used.
+PySide6-Essentials==6.11.2
+shiboken6==6.11.2
+winrt-runtime==3.2.1
+winrt-Windows.Foundation==3.2.1
+winrt-Windows.Foundation.Collections==3.2.1
+winrt-Windows.Media.Control==3.2.1
+winrt-Windows.Storage.Streams==3.2.1
+typing_extensions==4.16.0
+pycaw==20251023
+comtypes==1.4.16
+psutil==7.2.2

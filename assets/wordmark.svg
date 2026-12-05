@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 356 102" role="img" aria-label="waveledge">
+  <rect width="356" height="102" rx="17" fill="#111113"/>
+  <g transform="translate(12 9) scale(.7)">
+    <g fill="#F0F0F0" transform="rotate(20 60 60)">
+      <rect x="21" y="48" width="9" height="24" rx="4.5"/>
+      <rect x="38" y="36" width="9" height="48" rx="4.5"/>
+      <rect x="55" y="22" width="9" height="76" rx="4.5"/>
+      <rect x="72" y="36" width="9" height="48" rx="4.5"/>
+      <rect x="89" y="48" width="9" height="24" rx="4.5"/>
+    </g>
+  </g>
+  <text x="104" y="66" fill="#F0F0F0" font-family="Segoe UI, Arial, sans-serif" font-size="45" font-weight="600">waveledge</text>
+</svg>

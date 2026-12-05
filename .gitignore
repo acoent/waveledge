@@ -1,0 +1,24 @@
+# Local environments and Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Local build, QA captures, and release artifacts
+build/
+dist/
+release-local/
+*.exe
+*.log
+
+# Local settings and editor files
+.env
+.env.*
+*.local.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
