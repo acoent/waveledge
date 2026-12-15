@@ -1,0 +1,55 @@
+Waveledge 2.0.0 for Windows x64
+Music within reach.
+
+Waveledge and the Undertow identity
+Copyright (c) 2026 acoent
+See the accompanying LICENSE for the MIT license.
+
+Runtime and platform
+The executable statically links the release Microsoft C/C++ runtime.
+Windows provides the operating system components and installed fonts.
+Visual Studio, Windows SDK tools, Windows DLLs and font files are not
+distributed separately in this package. Microsoft terms apply to its code.
+https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution
+
+Third-party services and content
+Waveledge uses Windows media controls to work with the Spotify desktop
+application. It is independent of Spotify and does not include its client,
+SDK, service, logo or catalog. Spotify is a trademark of its owner.
+https://www.spotify.com/legal/end-user-agreement/
+
+LRCLIB is an optional external lyrics service. Online lookup is off by
+default. If enabled, track details can be sent to LRCLIB, which also
+receives your IP address and client identifier. Searches may be logged
+and search terms may appear in public suggestions.
+https://lrclib.net/docs
+https://lrclib.net/terms
+https://lrclib.net/privacy
+
+The application license does not grant rights to music, artwork or lyrics
+from other sources. No lyrics database is bundled.
+
+C++/WinRT
+https://github.com/microsoft/cppwinrt/blob/master/LICENSE
+
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

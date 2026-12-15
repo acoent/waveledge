@@ -1,5 +1,17 @@
 # Release notes
 
+## 2.0.0
+
+Waveledge moves from Python and Qt to a native Windows x64 application. The ZIP contains one executable and its license notices.
+
+- Read synchronized lyrics in Classic, Floating or Immersive views. Browse ahead, follow timed words or jump to a line.
+- Choose local files or opt into LRCLIB lookup. Online access starts off.
+- Personalize typography, artwork-based colors, backgrounds and motion.
+- Keep the player and floating lyrics in separate positions. Restore either from the tray or Settings.
+- Look for the new Undertow W in the player and notification area.
+
+Exit version 1.x before launching 2.0. Extract to a fresh folder to keep the previous installation intact.
+
 ## 1.0.0
 
 Waveledge is the first public release of the compact Windows player for the Spotify desktop client.

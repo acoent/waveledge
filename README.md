@@ -1,61 +1,75 @@
-![waveledge](assets/wordmark.svg)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="native/branding/wordmark-inverse.svg">
+    <img src="native/branding/wordmark.svg" alt="Waveledge" width="234">
+  </picture>
+  <br>
+  Music within reach.
+</p>
 
-**Music within reach.**
+**Waveledge** keeps Spotify controls and lyrics within reach on Windows. Change tracks from a compact always-on-top player, float the current verse over your work, or give the whole song the screen.
 
-Waveledge is an independent, lightweight, always-on-top Windows media controller for the Spotify desktop client. It uses native Windows media and per-application audio controls. Waveledge is not a streaming service and is not affiliated with Spotify.
+[Download for Windows x64](https://github.com/acoent/waveledge/releases) · [Set up lyrics](#set-up-lyrics) · [What's new in 2.0](CHANGELOG.md)
 
-![Waveledge showing example playback with shuffle on](docs/screenshots/waveledge-player.png)
+## Three ways to listen
 
-## Download
+### Classic
 
-Open the [1.0.0 release](https://github.com/acoent/waveledge/releases/tag/v1.0.0). If the Windows ZIP is available, download `Waveledge-1.0.0-windows-x64.zip` and compare its hash with the adjacent SHA-256 file.
+![Compact player with album art, playback controls, progress and volume](docs/waveledge-2/classic.png)
 
-```powershell
-Get-FileHash .\Waveledge-1.0.0-windows-x64.zip -Algorithm SHA256
-```
+Play, pause, skip, shuffle and seek. Adjust Spotify’s volume or mute it without changing the volume of your other apps. Drag the player to move it. Use the lyrics button to expand the current verse beneath the controls.
 
-Extract the entire archive and run `Waveledge.exe` from the extracted folder. Keep `_internal` and the license files with it. The portable folder includes Python. Windows may prompt for an unfamiliar unsigned executable, and managed policy may block it. [Microsoft SmartScreen guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
+### Immersive
 
-## Requirements
+![Full lyrics with the current line and word highlighted above the playback dock](docs/waveledge-2/immersive.png)
 
-- Windows x64, the Spotify desktop client, and the [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). The ZIP uses the installed Microsoft runtime.
-- Windows 10 version 1809 or later and Windows 11 are dependency targets. Waveledge was verified on one Windows 11 x64 desktop.
-- CPython 3.13 x64 for running from source or building.
+Switch between **Focus** and **Full lyrics**. Scroll or drag the scrollbar to read ahead without interrupting playback. Select **Back to current** to follow along again, or click a timed line to jump to it. Press **F11** for fullscreen and **Esc** to leave it.
 
-## Use Waveledge
+### Floating Lyrics
 
-- Drag the background to move the player. It stays above ordinary application windows.
-- View the current track, artwork, and progress. Use play/pause, previous, next, shuffle, and seek when the Windows media session exposes them.
-- Open the speaker popup for Spotify-only volume and mute. A white shuffle icon with a dot means On, a gray icon means Off, and a dimmed disabled icon means unavailable.
-- Click **X** to hide Waveledge to the notification area. Click the tray icon to show or hide it, or choose **Exit** from the tray menu to quit. Without a system tray, **X** exits.
+![A floating verse with the current word highlighted](docs/waveledge-2/floating.png)
 
-## Build and test
+Keep lyrics visible while the player is tucked away. Open **Settings → Floating** to move or resize the overlay, set its background opacity or let clicks pass through. Choose **Restore overlay** to bring it back to the primary display in editing mode.
 
-From the source folder in PowerShell, use the pinned Windows dependencies.
+Choose a dark, light, OLED or artwork-based theme. Adjust type, alignment, glow and motion in Settings. The examples above use synthetic track information and artwork.
 
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
-.\.venv\Scripts\python.exe waveledge.py
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\build.bat
-```
+## Install Waveledge 2.0
 
-The build uses `Waveledge.spec` and writes the portable app to `dist\waveledge\Waveledge`. The checked-in pins and build scripts define repeatable inputs. Byte-for-byte identical outputs across machines have yet to be established. The canonical logo is `assets/waveledge.svg`. Run `tools/generate_icons.py` with the same environment to regenerate the ICO and PNG.
+You’ll need an **x64 Windows PC** and the [Spotify desktop app](https://www.spotify.com/download/windows/). Windows 11 is recommended. The underlying [Windows media interface](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager) requires Windows 10 version 1809 or later. Compatibility with every Windows 10 build has not been verified.
 
-## Architecture and privacy
+1. Open [Releases](https://github.com/acoent/waveledge/releases) and find **Waveledge 2.0.0**. Download `Waveledge-2.0.0-windows-x64.zip` from **Assets**.
+2. Compare the ZIP’s SHA-256 with the release notes. The Windows executable is unsigned.
 
-PySide6 runs the widget on Qt’s main thread. An asyncio worker subscribes to Windows media-session events and uses a one-second fallback for missed events. A bounded queue preserves playback and navigation actions and coalesces pending seeks. Metadata and artwork load separately. Windows Core Audio controls Spotify’s audio session on the default output.
+   ```powershell
+   Get-FileHash .\Waveledge-2.0.0-windows-x64.zip -Algorithm SHA256
+   ```
 
-Waveledge uses local Windows interfaces. It has no Waveledge account, separate Spotify authentication, telemetry, or listening-history storage. It reads track data into memory to display it. Repository screenshots use synthetic metadata and Waveledge artwork.
+3. Extract the ZIP to its own folder and run **Waveledge.exe**. No installer, Python, Qt or separate Visual C++ runtime installation is required.
+4. Start playback in Spotify. If you’re upgrading from 1.x, exit the previous version from its tray menu first. You can keep its folder separately.
 
-## Known limitations
+By default, **×** hides the player. Click the notification-area icon to show it again. Right-click it to restore the player’s position and opacity or choose **Exit**. Launching Waveledge again asks the running copy to show its player.
 
-- Start playback in the Spotify desktop client if Waveledge is waiting for a media session. The browser player is outside the supported setup.
-- Spotify and Windows can delay, omit, or reject controls and metadata. Some playback situations disable shuffle, seeking, or navigation. Propagation can take longer during rapid input.
-- Volume and mute are available when Spotify has a usable audio session on the default output device.
-- A second Windows installation, Windows 10, different output endpoints, and sleep/resume were outside the final verification run.
+## Set up lyrics
 
-## License
+Open **Settings → Lyrics** and enable synchronized lyrics. Choose either source or use both.
 
-Original Waveledge code and assets are MIT licensed. The release uses Qt and PySide6 under LGPL terms alongside other components. See [third-party notices](THIRD-PARTY-NOTICES.md), [redistribution and replacement instructions](docs/REDISTRIBUTION.md), and the [changelog](CHANGELOG.md).
+- **Local files** — Choose a folder containing UTF-8 files such as `Artist - Title.lrc` or `Artist - Title.txt`. Waveledge checks that folder first. Use LRC for timed lyrics and plain text for reading.
+- **Online lookup** — Optionally enable **Online lookup (LRCLIB)** and confirm the prompt. This is off by default. No Waveledge account or API key is needed.
+
+Timing depends on the available lyrics. Word highlighting requires word timing. Use the timing offset to correct a track that runs early or late. Matches can be missing, ambiguous or inaccurate.
+
+## Compatibility and privacy
+
+Waveledge uses Windows media sessions and Core Audio. The Spotify web player is unsupported. Controls depend on what the desktop session exposes. Volume and mute require an unambiguous Spotify audio session on the default multimedia output. If disconnected, start a track in the desktop app and check for competing Spotify sessions.
+
+Waveledge stores settings, including the selected lyrics folder and online preference, in `%LOCALAPPDATA%\Waveledge\settings.ini`. It keeps lyrics in memory and does not maintain a listening history or collect analytics.
+
+With online lookup enabled, searches can send the title, artist, album and duration to **LRCLIB**. The service sees your IP address and client identifier. Its [privacy policy](https://lrclib.net/privacy) explains request logging and how search terms may appear in public suggestions. Leave online lookup off for local-only lyrics.
+
+## Credits and license
+
+Thanks to [LRCLIB](https://lrclib.net/docs) for optional lyrics lookup and to the [C++/WinRT](https://github.com/microsoft/cppwinrt) project. Waveledge is independent of Spotify and uses no Spotify Web API or Spotify credentials.
+
+[MIT license](LICENSE) · [Native build and notices](docs/NATIVE.md) · [Version 1.x notices](THIRD-PARTY-NOTICES.md)
+
+Music, lyrics, album artwork and third-party trademarks belong to their respective owners. Use content you have permission to display.
