@@ -1,6 +1,7 @@
 #pragma once
 #include "layout.h"
 #include "visuals.h"
+#include "motion.h"
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -49,12 +50,14 @@ struct PlayerChrome {
     bool railHot{};
     UINT captureDpi{96}; // Only used for the offscreen WIC target.
     bool showModeTip{};
+    // Transport button drawn as pressed, one-based child id.
+    int pressedChild{};
 };
 
 inline std::wstring_view modeTip(int child,bool immersive,bool expanded,bool floatingOn,bool fullscreen) {
     if (child==floatingToggleChildId) return floatingOn?L"Hide floating lyrics":L"Show floating lyrics";
     if (immersive && child==fullscreenId) return fullscreen?L"Exit fullscreen  ·  F11":L"Enter fullscreen  ·  F11";
-    if (!immersive && child==lyricsToggleChildId) return expanded?L"Hide embedded lyrics":L"Show embedded lyrics";
+    if (!immersive && child==lyricsToggleChildId) return expanded?L"Hide lyrics in player":L"Show lyrics in player";
     if (!immersive && child==immersiveToggleChildId) return L"Open immersive lyrics";
     return {};
 }
@@ -77,7 +80,8 @@ class Renderer {
     winrt::com_ptr<IDWriteFactory> fonts;
     winrt::com_ptr<ID2D1RenderTarget> target;
     winrt::com_ptr<IWICBitmap> buffer;
-    winrt::com_ptr<ID2D1Bitmap> image, fallbackIcon;
+    winrt::com_ptr<ID2D1Bitmap> image, fallbackIcon, outgoing;
+    PlayerMotion motion_;
     std::shared_ptr<const Cover> cached;
     std::vector<LyricHit> hits_;
     bool expanded{},floatingTarget{},artistClipped{},titleClipped{},lastNeighbors_{},immersiveTarget_{};
@@ -103,6 +107,8 @@ public:
     Renderer();
     void discard();
     bool browsing() const {return page.manual;}
+    bool animating(Time now) const {return motion_.active(now);}
+    void replayMotion(Appearance const& a,Time now) {outgoing=nullptr; motion_.replay(motionStyle(a),now);}
     bool pageMoving(Time now) const {return page.scroll.active(now) || page.interlude.active(now);}
     float scrollPosition(Time now) const {return page.scroll.at(now);}
     void resetPage() {page={}; hits_.clear();}

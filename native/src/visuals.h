@@ -7,11 +7,12 @@
 #include <vector>
 
 namespace wave {
-enum class Ease { linear, smooth, out };
+enum class Ease { linear, smooth, out, glide };
 inline float ease(float t,Ease curve) {
     t=std::clamp(t,0.f,1.f);
     if (curve==Ease::smooth) return t*t*(3-2*t);
     if (curve==Ease::out) return 1-(1-t)*(1-t)*(1-t);
+    if (curve==Ease::glide) { float u=1-t; return 1-u*u*u*u*u; }
     return t;
 }
 inline float mix(float a,float b,float t) { return std::lerp(a,b,t); }
@@ -39,7 +40,8 @@ inline bool needsLyrics(Settings const& s,bool playerVisible) {
     return s.lyrics.enabled && (s.look.floating || (playerVisible && (s.look.inlineLyrics || immersiveMode(s))));
 }
 inline bool hasAmbientAnimation(Appearance const& a) noexcept {
-    return a.bgStyle==2 && !a.reduced && a.motion>0 && a.bgIntensity>0 && a.bgMotion>0;
+    // Independent of the interface motion profile. Reduce motion stops both.
+    return a.bgStyle==2 && !a.reduced && a.bgIntensity>0 && a.bgMotion>0;
 }
 inline bool hasActiveGlow(Appearance const& a) noexcept {
     return a.lyricGlow!=0 && a.glowIntensity>0;
@@ -76,7 +78,7 @@ struct LyricMotion {
     LyricsPanel old,current;
     Tween<float> reveal{1,1};
     uint64_t session{},track{};
-    bool change(LyricsPanel const& p,State const& s,Time now,unsigned ms) {
+    bool change(LyricsPanel const& p,State const& s,Time now,unsigned ms,Ease curve=Ease::smooth) {
         bool replaced=session!=s.session || track!=s.track;
         session=s.session; track=s.track;
         if (!ms) reveal.finish();
@@ -85,7 +87,7 @@ struct LyricMotion {
             old=replaced?LyricsPanel{}:current;
             bool animate=!replaced && !old.current.empty() && !p.current.empty() &&
                 old.label==p.label && !old.message && !p.message;
-            reveal={0,1,now,animate?ms:0};
+            reveal={0,1,now,animate?ms:0,curve};
         }
         current=p;
         return true;
@@ -105,11 +107,31 @@ class Visuals {
     double phaseAccum{};
     Time phaseAnchor{};
     bool configured{};
+    // 1 while music plays, 0 while it is paused, eased between the two so the
+    // background coasts to rest and picks up again without a jolt.
+    float gateFrom{1}, gateTo{1};
+    Time gateStart{};
+    static constexpr double gateSeconds=1.8;
+    // Every frequency in the Ambient field is a multiple of 0.001, so wrapping here is seamless.
+    static constexpr double phasePeriod=6.283185307179586*1000;
 
-    static float motionRate(Appearance const& a,theme::ResolvedMotion const& m) noexcept {
-        if (!hasAmbientAnimation(a) || !m.animations_enabled) return 0.f;
-        float presetRate = a.motion==1 ? 0.094f : a.motion==2 ? 0.155f : 0.215f;
-        return presetRate * (0.25f + 0.75f * (float(a.bgMotion) / 100.f));
+    static float motionRate(Appearance const& a) noexcept {
+        if (!hasAmbientAnimation(a)) return 0.f;
+        return 0.155f * (0.25f + 0.75f * (float(a.bgMotion) / 100.f));
+    }
+    double gateIntegral(Time t) const noexcept {
+        double x=std::chrono::duration<double>(t-gateStart).count();
+        if (x<=0) return gateFrom*x;
+        double s=std::min(1.0,x/gateSeconds);
+        double inside=gateFrom*s*gateSeconds+(gateTo-gateFrom)*gateSeconds*(s*s*s-.5*s*s*s*s);
+        return inside+gateTo*std::max(0.0,x-gateSeconds);
+    }
+    float gateAt(Time t) const noexcept {
+        double s=std::clamp(std::chrono::duration<double>(t-gateStart).count()/gateSeconds,0.0,1.0);
+        return float(gateFrom+(gateTo-gateFrom)*s*s*(3-2*s));
+    }
+    double travelled(Time now) const noexcept {
+        return now>phaseAnchor ? double(motionRate(look))*(gateIntegral(now)-gateIntegral(phaseAnchor)) : 0.0;
     }
 
     static AmbientPalette buildAmbient(
@@ -185,20 +207,27 @@ public:
     }
     float ambientAngle(Time now) const noexcept {
         if (!configured) return 0.f;
-        float rate = motionRate(look,controller.current().motion);
-        if (rate <= 0.f) return float(phaseAccum);
-        double dt = std::max(0.0, std::chrono::duration<double>(now - phaseAnchor).count());
-        return float(std::fmod(phaseAccum + dt * double(rate), 6.283185307179586));
+        return float(std::fmod(phaseAccum + travelled(now), phasePeriod));
+    }
+    void setPlaying(bool playing,Time now) noexcept {
+        float target=playing?1.f:0.f;
+        if (target==gateTo) return;
+        if (configured && now>phaseAnchor) {
+            phaseAccum=std::fmod(phaseAccum+travelled(now),phasePeriod);
+            phaseAnchor=now;
+        }
+        gateFrom=gateAt(now); gateTo=target; gateStart=now;
+    }
+    // Whether the background needs frames: enabled, and playing or still coasting.
+    bool ambientMoving(Time now) const noexcept {
+        return hasAmbientAnimation(look) &&
+            (gateTo>0 || now<gateStart+std::chrono::milliseconds(int(gateSeconds*1000)));
     }
     uint64_t ambientExtractionCount() const noexcept { return ambientExtractions; }
     bool transitioning(Time now) const {return fade.active(now) || ambFade.active(now);}
     bool update(Appearance const& a,std::shared_ptr<const Cover> const& art,Time now) {
         if (configured && now > phaseAnchor) {
-            float prevRate = motionRate(look, controller.current().motion);
-            if (prevRate > 0.f) {
-                double dt = std::chrono::duration<double>(now - phaseAnchor).count();
-                phaseAccum = std::fmod(phaseAccum + dt * double(prevRate), 6.283185307179586);
-            }
+            phaseAccum = std::fmod(phaseAccum + travelled(now), phasePeriod);
             phaseAnchor = now;
         } else if (!configured) {
             phaseAnchor = now;
@@ -263,10 +292,12 @@ public:
         ambTo = buildAmbient(dest, activePal ? *activePal : std::optional<theme::ExtractedPalette>{});
         bool blendAmbient = configured && dest.is_dark==previousTheme.is_dark && a.bgStyle > 0 && !(previousAmbient == ambTo) &&
             (changed || a.preset!=look.preset || a.bgStyle!=look.bgStyle || a.accent!=look.accent);
-        if (!dest.motion.animations_enabled || !a.bgStyle) ambFade.finish();
+        // A moving background keeps its own slow color change, whatever the interface profile.
+        unsigned ambientMs=hasAmbientAnimation(a)?1200u:dest.motion.palette_crossfade_ms*2;
+        if (!ambientMs || !a.bgStyle) ambFade.finish();
         else if (ambTo!=oldTarget || a.bgStyle!=look.bgStyle) {
             ambFrom=previousAmbient;
-            ambFade={0,1,now,blendAmbient?dest.motion.palette_crossfade_ms*2:0};
+            ambFade={0,1,now,blendAmbient?ambientMs:0};
         }
 
         bool blend=configured && dest.is_dark==previousTheme.is_dark &&

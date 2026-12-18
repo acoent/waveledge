@@ -926,7 +926,7 @@ bool WinHttpTransport::ensure_session(std::string& out_error) {
         return true;
     }
     const std::wstring ua = to_wide(
-        config_.user_agent.empty() ? std::string_view{"Waveledge/2.0.0"} : std::string_view{config_.user_agent});
+        config_.user_agent.empty() ? std::string_view{"Waveledge/2.1.0"} : std::string_view{config_.user_agent});
     HINTERNET h = WinHttpOpen(
         ua.c_str(),
         WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
@@ -1263,7 +1263,7 @@ HttpResponse LrcLibProvider::send_get(
     req.timeout = timeout;
     req.max_response_bytes = config_.max_response_bytes;
     const std::string ua =
-        config_.user_agent.empty() ? std::string{"Waveledge/2.0.0"} : config_.user_agent;
+        config_.user_agent.empty() ? std::string{"Waveledge/2.1.0"} : config_.user_agent;
     req.headers = {
         {"User-Agent", ua},
         {"Accept", "application/json"}

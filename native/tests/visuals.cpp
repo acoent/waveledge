@@ -580,7 +580,7 @@ void stage10() {
         auto rows=SettingsWindow::layoutCategory(SettingsCategory(ci),stateCfg,-100,true,110);
         for (size_t i=0;i<rows.size();++i) {
             assert(rows[i].rowRect.bottom>rows[i].rowRect.top);
-            assert(rows[i].rowRect.bottom<float(SettingsWindow::windowHeight));
+            assert(rows[i].rowRect.bottom-SettingsWindow::maxScroll(rows,SettingsFrame{})<float(SettingsWindow::windowHeight));
             if (i+1<rows.size()) assert(rows[i].rowRect.bottom<=rows[i+1].rowRect.top+0.01f);
             for (size_t j=0;j<rows[i].options.size();++j) {
                 auto const& o1=rows[i].options[j].rect;
@@ -864,12 +864,12 @@ void stage11() {
         uiCfg.look.preset=0; uiCfg.look.playerOpacity=76; uiCfg.look.bgStyle=2; uiCfg.look.lyricGlow=1;
         v.update(uiCfg.look,s.cover,Time{}+39s);
 
-        // Verify zero overlaps across ALL updated categories inside 600x508.
+        // Verify zero overlaps across ALL categories; every row is reachable inside the full-size window.
         for (int ci=0; ci<int(SettingsCategory::Count); ++ci) {
             auto rows=SettingsWindow::layoutCategory(SettingsCategory(ci),uiCfg,0,false,110);
             for (size_t i=0;i<rows.size();++i) {
                 assert(rows[i].rowRect.bottom>rows[i].rowRect.top);
-                assert(rows[i].rowRect.bottom<float(SettingsWindow::windowHeight));
+                assert(rows[i].rowRect.bottom-SettingsWindow::maxScroll(rows,SettingsFrame{})<float(SettingsWindow::windowHeight));
                 if (i+1<rows.size()) assert(rows[i].rowRect.bottom<=rows[i+1].rowRect.top+0.01f);
             }
         }
@@ -1187,7 +1187,7 @@ void productPolish() {
     s.metadataPending=false;
     shot(L"unknown.png",chrome);
     s=song();
-    assert(modeTip(lyricsToggleChildId,false,true,false,false)==L"Hide embedded lyrics");
+    assert(modeTip(lyricsToggleChildId,false,true,false,false)==L"Hide lyrics in player");
     assert(modeTip(immersiveToggleChildId,true,false,false,false).empty());
     assert(modeTip(lyricsToggleChildId,true,false,false,false).empty());
     assert(modeTip(fullscreenId,true,false,false,true)==L"Exit fullscreen  ·  F11");

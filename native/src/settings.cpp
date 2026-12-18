@@ -191,4 +191,22 @@ bool saveSettings(fs::path const& path,Settings settings) noexcept {
         return true;
     } catch (...) { return false; }
 }
+void adoptIndependentAmbientMotion(std::filesystem::path const& path,Config& config) noexcept {
+    if (path.empty() || config.status==Load::corrupt || config.status==Load::protectedFile) return;
+    try {
+        auto marker=path;
+        marker.replace_filename(L"ambient-motion-2.1");
+        std::error_code error;
+        if (std::filesystem::exists(marker,error) || error) return;
+        if (config.status!=Load::missing && config.values.look.motion==0 && config.values.look.bgMotion!=0) {
+            auto still=config.values;
+            still.look.bgMotion=0;
+            if (!saveSettings(path,still)) return;
+            config.values=still;
+        }
+        std::filesystem::create_directories(marker.parent_path(),error);
+        FILE* file{};
+        if (!_wfopen_s(&file,marker.c_str(),L"wb") && file) fclose(file);
+    } catch (...) {}
+}
 }

@@ -1,3 +1,4 @@
+#include "brand.h"
 #include "media.h"
 #include "access.h"
 #include "lifecycle.h"
@@ -18,7 +19,7 @@ using Clock = std::chrono::steady_clock;
 constexpr UINT update = WM_APP + 1;
 constexpr UINT_PTR progress = 1, finish = 2, checkTray = 3;
 constexpr UINT reposition=WM_APP+9, lyricsReady=WM_APP+10;
-constexpr UINT_PTR cueTimer=4,animationTimer=5,tipTimer=6;
+constexpr UINT_PTR cueTimer=4,animationTimer=5,tipTimer=6,pressTimer=7;
 struct Player {
     HWND window{};
     bool hidden{}, fixture{}, playing{};
@@ -31,13 +32,13 @@ struct Player {
     void selectTrayIcon() {
         HIGHCONTRASTW contrast{sizeof(contrast)};
         DWORD light{},bytes=sizeof(light);
-        int resource=101;
+        int resource=brand::appIcon;
         if (SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0) &&
             !(contrast.dwFlags&HCF_HIGHCONTRASTON) &&
             RegGetValueW(HKEY_CURRENT_USER,
                 LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)",
                 L"SystemUsesLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes)==ERROR_SUCCESS)
-            resource=light?102:103;
+            resource=light?brand::trayDarkIcon:brand::trayLightIcon;
         trayIcon=static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(resource),
             IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED));
         if (!trayIcon) trayIcon=icon;
@@ -49,6 +50,25 @@ struct Player {
     SettingsWindow settingsWin;
     bool inlineExpanded{}, floatingActiveState{}, immersiveActiveState{};
     int hoverChild_{};
+    // Immediate acknowledgement of a transport click, until the state answers or 130 ms pass.
+    int pressedChild_{};
+    Status pressedStatus_{};
+    void press(Action a) {
+        if (a!=play && !navigation(a)) return;
+        auto L=currentLayout();
+        for (int i=0;i<playbackChildren;++i)
+            if (L.hasChild(i+1) && L.playback[i].action==a) {
+                pressedStatus_=state.status;
+                pressedChild_=SetTimer(window,pressTimer,130,nullptr)?i+1:0;
+                return;
+            }
+    }
+    void release() {
+        if (!pressedChild_) return;
+        KillTimer(window,pressTimer);
+        pressedChild_=0;
+        InvalidateRect(window,nullptr,FALSE);
+    }
     bool tipVisible{},tipPending{};
     Time tipDue{};
     void dismissTip() {
@@ -66,7 +86,7 @@ struct Player {
     int hoverLyric_{-1};
     bool hoverRail{};
     std::optional<float> railGrip; // Relative position within the thumb. Never a playback intent.
-    bool ticking{},paletteTick{},overlayTick{},lyricsActive{};
+    bool ticking{},paletteTick{},overlayTick{},lyricsActive{},motionTick{};
     UINT timerIntervalMs_{16};
     bool fullscreen{}, positioning{};
     RECT windowed{};
@@ -146,7 +166,7 @@ struct Player {
     void schedule(Time now) {
         bool visible=playerVisible();
         bool overlayHasGlowSurface = overlay.handle() && (visuals.look.backdrop > 0 || overlay.isEditing());
-        bool ambientEnabled = hasAmbientAnimation(visuals.look) && visuals.controller.current().motion.animations_enabled;
+        bool ambientEnabled = visuals.ambientMoving(now);
         bool ambientPlayer = ambientEnabled && visible;
         bool ambientOverlay = ambientEnabled && overlayHasGlowSurface;
         bool transPlayer = visuals.transitioning(now) && visible;
@@ -157,8 +177,13 @@ struct Player {
         bool revealOverlay = visuals.lines.reveal.active(now) && overlay.handle();
         paletteTick = transPlayer || ambientPlayer;
         overlayTick = transOverlay || ambientOverlay || revealOverlay;
-        bool active = transPlayer || transOverlay || revealPlayer || revealOverlay || ambientPlayer || ambientOverlay;
-        UINT wantedInterval = (transPlayer || transOverlay || revealPlayer || revealOverlay) ? 16u : 33u;
+        // Stay scheduled for one tick after a transition ends, so its last frame is drawn.
+        bool animating = visible && renderer.animating(now);
+        bool motion = animating || (visible && motionTick);
+        motionTick = animating;
+        bool active = transPlayer || transOverlay || revealPlayer || revealOverlay || ambientPlayer || ambientOverlay || motion;
+        paletteTick = paletteTick || motion;
+        UINT wantedInterval = (transPlayer || transOverlay || revealPlayer || revealOverlay || motion) ? 16u : 33u;
         if (active && (!ticking || timerIntervalMs_ != wantedInterval)) {
             if (ticking) KillTimer(window,animationTimer);
             timerIntervalMs_ = wantedInterval;
@@ -167,6 +192,14 @@ struct Player {
             KillTimer(window,animationTimer);
             ticking=false;
         }
+    }
+    // A newly chosen profile plays once in the player, so the choice can be seen.
+    void replayMotion() {
+        if (!playerVisible()) return;
+        auto now=Clock::now();
+        renderer.replayMotion(config.values.look,now);
+        schedule(now);
+        InvalidateRect(window,nullptr,FALSE);
     }
     void syncSettingsWin() {
         if (settingsWin.isVisible()) {
@@ -380,10 +413,10 @@ struct Player {
         case SettingsAction::AlignCenter: preference(Menu::center); return;
         case SettingsAction::AlignRight: preference(Menu::right); return;
         case SettingsAction::ToggleContextLines: preference(Menu::context); return;
-        case SettingsAction::MotionOff: preference(Menu::noMotion); return;
-        case SettingsAction::MotionSubtle: preference(Menu::subtle); return;
-        case SettingsAction::MotionStandard: preference(Menu::standard); return;
-        case SettingsAction::MotionExpressive: preference(Menu::expressive); return;
+        case SettingsAction::MotionOff: preference(Menu::noMotion); replayMotion(); return;
+        case SettingsAction::MotionSubtle: preference(Menu::subtle); replayMotion(); return;
+        case SettingsAction::MotionStandard: preference(Menu::standard); replayMotion(); return;
+        case SettingsAction::MotionExpressive: preference(Menu::expressive); replayMotion(); return;
         case SettingsAction::ToggleReduceMotion: preference(Menu::reduced); return;
         case SettingsAction::ResetToDefaults: resetToDefaults(); return;
         default: return;
@@ -464,7 +497,8 @@ struct Player {
             return;
         }
         if (fullView() && visuals.lines.current.verses!=lyricsUI->panel.verses) resetLyricsPage();
-        bool changed=visuals.lines.change(lyricsUI->panel,state,sampled,visuals.controller.current().motion.lyric_scroll_ms);
+        bool changed=visuals.lines.change(lyricsUI->panel,state,sampled,visuals.controller.current().motion.lyric_scroll_ms,
+            visuals.look.motion==3?Ease::glide:Ease::out);
         if (lyricsUI->delay) {
             nextCue=sampled+std::chrono::milliseconds(*lyricsUI->delay);
             // Retain WM_TIMER during nested menu and move loops.
@@ -580,6 +614,7 @@ struct Player {
         stopping=true;
         if (railGrip) cancelDrag();
         KillTimer(window,animationTimer);
+        KillTimer(window,pressTimer);
         settingsWin.close();
         overlay.close();
         stopCue();
@@ -717,19 +752,21 @@ struct Player {
             lyricsUI && (inlinePanel(config.values) || imm)?&visuals.lines.current:nullptr;
         PlayerChrome chrome{inlinePanel(config.values),hoverChild_,hoverLyric_,enabled(state,seek),floating(config.values),imm,playerWidth(),playerHeight(),fullscreen};
         chrome.showModeTip=tipVisible;
+        chrome.pressedChild=pressedChild_;
         chrome.railHot=hoverRail || railGrip.has_value();
         if (!renderer.draw(hidden ? nullptr : window,state,ui,Clock::now(),panel,&visuals,chrome)) {
             if (!renderer.draw(hidden ? nullptr : window,state,ui,Clock::now(),panel,&visuals,chrome))
                 throw winrt::hresult_error(D2DERR_RECREATE_TARGET);
         }
         if (railGrip && !renderer.scrollbar().length) cancelDrag();
-        if (fullView()) schedule(Clock::now());
+        if (fullView() || renderer.animating(Clock::now())) schedule(Clock::now());
         ++frames;
         if (hidden) ink = renderer.hasInk();
     }
     void refresh(bool force=false) {
         if (stopping) return;
         overlay.setSeekAllowed(enabled(state,seek));
+        visuals.setPlaying(state.status==Status::playing,Clock::now());
         bool changed=(playerVisible() || overlay.handle()) && visuals.update(config.values.look,state.cover,Clock::now());
         syncLyrics(false,force || changed);
         if (force || changed) syncSettingsWin();
@@ -750,7 +787,10 @@ struct Player {
         if (stopping || !canSubmitCommand(hidden,life.phase,fromOverlay,state,cmd)) return;
         cmd.ticket = ++ticket;
         ui.full = !inbox->submit(cmd);
-        if (!ui.full) ui.submitted(cmd);
+        if (!ui.full) {
+            ui.submitted(cmd);
+            if (!fromOverlay) press(cmd.action);
+        }
         if (playerVisible()) InvalidateRect(window,nullptr,FALSE);
     }
     int logical(int coordinate) const {
@@ -883,6 +923,7 @@ struct Player {
                 pending.reset();
             }
             ui.reconcile(state);
+            if (pressedChild_ && state.status!=pressedStatus_) release();
             if (ui.focus && !usable(state,ui.focus,immersiveMode(config.values)))
                 focusChild(tab(state,ui.focus,false,immersiveMode(config.values)));
             if (!hidden && !stopping) NotifyWinEvent(EVENT_OBJECT_STATECHANGE,window,OBJID_CLIENT,CHILDID_SELF);
@@ -901,6 +942,7 @@ struct Player {
                 }
                 return 0;
             }
+            if (w==pressTimer) { release(); return 0; }
             if (w==animationTimer && ticking && !stopping) {
                 auto now=Clock::now();
                 if (playerVisible() && (inlinePanel(config.values) || immersiveMode(config.values) || paletteTick))
@@ -1150,7 +1192,8 @@ LRESULT CALLBACK route(HWND hwnd, UINT msg, WPARAM w, LPARAM l) noexcept {
 
 int run(HINSTANCE instance, std::wstring_view mode) {
     Instance primary;
-    if (mode.empty() && !primary.acquire(L"Local\\Waveledge.Native.Restore.52b41893")) return 0;
+    auto const instanceName=L"Local\\Waveledge.Native.Restore.52b41893";
+    if (mode.empty() && !primary.acquire(instanceName)) return 0;
     Player player;
     player.hidden = !mode.empty();
     player.fixture = mode == L"--paused" || mode == L"--playing";
@@ -1159,12 +1202,13 @@ int run(HINSTANCE instance, std::wstring_view mode) {
     if (!player.hidden) {
         player.path=settingsPath();
         player.config=loadSettings(player.path);
+        adoptIndependentAmbientMotion(player.path,player.config);
     }
-    player.icon=LoadIconW(instance,MAKEINTRESOURCEW(101));
+    player.icon=LoadIconW(instance,MAKEINTRESOURCEW(brand::appIcon));
     winrt::check_pointer(player.icon);
     WNDCLASSEXW wc{sizeof(wc)};
     wc.hIcon=player.icon;
-    wc.hIconSm=static_cast<HICON>(LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,
+    wc.hIconSm=static_cast<HICON>(LoadImageW(instance,MAKEINTRESOURCEW(brand::appIcon),IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED));
     wc.lpfnWndProc = route;
     wc.hInstance = instance;

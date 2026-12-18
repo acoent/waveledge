@@ -71,6 +71,55 @@ void tucked() {
     assert(prefs.look.playerOpacity==20);
     prefs={};
     puts("PASS Stage15 mode routes, master off, tooltip delay/cancellation and opacity");
+    // Persistence through the production handler, into a temporary file. The window stays hidden
+    // and floating lyrics stay off; actions that open a dialog or show a window are not run here.
+    {
+        using A=SettingsAction;
+        auto file=dir/L"settings.ini";
+        auto priorPath=player.path;
+        player.path=file;
+        player.config.status=Load::missing;
+        player.hidden=false;
+        prefs.look.floating=0; prefs.look.immersive=0; prefs.lyrics={};
+        int saved=0;
+        auto apply=[&](A act,int val=0) {
+            auto before=prefs;
+            player.applySettingsAction(act,val);
+            assert(!(prefs==before));
+            auto disk=loadSettings(file);
+            assert(disk.status==Load::valid && disk.values==prefs);
+            assert(!player.overlay.handle() && !IsWindowVisible(h));
+            ++saved;
+        };
+        apply(A::ToggleCloseToTray);
+        apply(A::PresetLight); apply(A::PresetOled); apply(A::PresetAdaptive); apply(A::PresetDark);
+        prefs.look.accent=0x3366cc;
+        apply(A::ClearAccent);
+        apply(A::SetPlayerOpacity,64);
+        apply(A::BgSolid); apply(A::BgAmbientFlow); apply(A::BgStaticGradient);
+        apply(A::SetBgIntensity,71); apply(A::SetBgMotion,33);
+        apply(A::ToggleLyricGlow); apply(A::SetGlowIntensity,19);
+        apply(A::ToggleOverlayTop); apply(A::ToggleOverlayPass);
+        apply(A::SetOverlayBackdrop,42);
+        apply(A::OverlayNarrower); apply(A::OverlayWider); apply(A::OverlayShorter); apply(A::OverlayTaller);
+        apply(A::FontGeorgia); apply(A::FontCalibri); apply(A::FontSegoe);
+        apply(A::SetFontSize,24);
+        apply(A::ToggleFitToWindow); apply(A::ToggleFitToWindow);
+        apply(A::SpacingTighter); apply(A::SpacingLooser);
+        apply(A::AlignLeft); apply(A::AlignRight); apply(A::AlignCenter);
+        apply(A::ToggleContextLines);
+        apply(A::MotionOff); apply(A::MotionSubtle); apply(A::MotionExpressive); apply(A::MotionStandard);
+        apply(A::ToggleReduceMotion);
+        prefs.lyrics.directory=dir;
+        apply(A::ClearLyricsFolder);
+        printf("PASS settings persistence: %d changes through the production handler, each reloaded from disk\n",saved);
+        player.hidden=true;
+        player.path=priorPath;
+        prefs={};
+        assert(fs::remove(file));
+        for (auto const& entry:fs::directory_iterator(dir))
+            if (entry.path().filename()!=L"Dawn.lrc") fs::remove(entry.path());
+    }
     prefs.lyrics={true,false,dir};
     prefs.look.floating=1;
     player.overlay.configure(h,prefs,true);

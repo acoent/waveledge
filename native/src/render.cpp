@@ -1,4 +1,5 @@
 #include "render.h"
+#include "brand.h"
 #include <array>
 #include <cmath>
 #include <cwchar>
@@ -205,6 +206,77 @@ struct Canvas {
     }
 };
 
+// The moving Ambient field. Four color masses drift on their own paths at
+// unrelated speeds, over a deeper, slower layer, and the whole plane is bent by
+// a gentle two-octave warp. All frequencies are multiples of 0.001 (see Visuals).
+template<class Pixels>
+void ambientField(Pixels& pixels, int cols, int rows, float t, float intensity,
+                  Color base, AmbientPalette const& palette) {
+    struct Mass { float x, y, weight; float r, g, b; };
+    auto squared = [](Color col, float scale) {
+        return std::array<float, 3>{float(col.r) * col.r * scale, float(col.g) * col.g * scale, float(col.b) * col.b * scale};
+    };
+    auto wave01 = [t](float f, float p) { return std::sin(f * t + p); };
+    Color blend = mix(palette.secondary, palette.primary, .32f);
+    Color sources[4]{palette.primary, palette.secondary, palette.tertiary, blend};
+    float xs[4]{.24f + .27f * wave01(.531f, 0.f), .79f + .23f * wave01(.433f, 3.7f),
+                .76f + .26f * wave01(.673f, 3.3f), .22f + .25f * wave01(.611f, 5.6f)};
+    float ys[4]{.26f + .26f * wave01(.713f, 2.0f), .75f + .25f * wave01(.593f, 1.2f),
+                .18f + .23f * wave01(.389f, 4.2f), .83f + .20f * wave01(.467f, 5.1f)};
+    float weights[4]{1.f * (.80f + .20f * wave01(.277f, .5f)), .96f * (.78f + .22f * wave01(.331f, 2.4f)),
+                     .94f * (.72f + .28f * wave01(.241f, 4.4f)), .64f * (.70f + .30f * wave01(.359f, 1.6f))};
+    Mass masses[4];
+    for (int k = 0; k < 4; ++k) {
+        auto q = squared(sources[k], 1.f);
+        masses[k] = {xs[k], ys[k], weights[k], q[0], q[1], q[2]};
+    }
+    // A slow shadow that drifts beneath the colors and gives the field its depth.
+    float deepX = .50f + .34f * wave01(.193f, 1.1f), deepY = .52f + .30f * wave01(.157f, 2.9f);
+    auto ground = squared(base, 1.f);
+    constexpr int maxCols = 160, maxRows = 100;
+    float warpXRow[maxRows], warpYCol[maxCols];
+    for (int j = 0; j < rows; ++j) {
+        float v = (j + .5f) / rows;
+        warpXRow[j] = .105f * std::sin(2.3f * v + .617f * t) + .055f * std::sin(4.6f * v - .373f * t + 1.7f);
+    }
+    for (int i = 0; i < cols; ++i) {
+        float u = (i + .5f) / cols;
+        warpYCol[i] = .115f * std::sin(2.0f * u - .471f * t + .9f) + .050f * std::sin(4.1f * u + .829f * t);
+    }
+    auto lobe = [](float dx, float dy) {
+        float q = 1.f + 4.3f * dx * dx + 3.4f * dy * dy;
+        return 1.f / (q * q);
+    };
+    for (int j = 0; j < rows; ++j) {
+        float v = (j + .5f) / rows;
+        for (int i = 0; i < cols; ++i) {
+            float u = (i + .5f) / cols;
+            float x = u + warpXRow[j], y = v + warpYCol[i];
+            // Coverage comes from the plain sum of the masses. Color is weighted far
+            // more steeply, so each mass keeps its own hue instead of averaging to grey.
+            float total = 0, own = 0, r = 0, g = 0, b = 0;
+            for (auto const& m : masses) {
+                float w = m.weight * lobe(x - m.x, y - m.y);
+                float h = w * w * w;
+                total += w; own += h; r += h * m.r; g += h * m.g; b += h * m.b;
+            }
+            float shade = 1.f - .46f * lobe((x - deepX) * 1.25f, (y - deepY) * 1.25f);
+            float tone = shade * shade * total / std::max(own, 1e-12f);
+            r *= tone; g *= tone; b *= tone;
+            // The middle, where text sits, stays closest to the theme background.
+            float calm = .24f + 1.02f * lobe(u - .5f, v - .5f);
+            float k = intensity / (calm + total);
+            float rest = 1.f - k * total;
+            unsigned hash = unsigned(i + j * cols) * 2654435761u;
+            float noise = float((hash ^ (hash >> 13)) & 255) / 255.f;
+            auto out = [&](float sum, float under) {
+                return unsigned(std::min(255.f, std::sqrt(std::max(0.f, rest * under + k * sum)) + noise));
+            };
+            pixels[j * cols + i] = 0xff000000u | (out(r, ground[0]) << 16) | (out(g, ground[1]) << 8) | out(b, ground[2]);
+        }
+    }
+}
+
 void drawAmbientBackground(
     ID2D1RenderTarget* rt,
     D2D1_RECT_F bounds,
@@ -241,6 +313,9 @@ void drawAmbientBackground(
     float sn=std::sin(phase),cs=std::cos(phase);
     constexpr int cols=160,rows=100;
     std::array<uint32_t,cols*rows> pixels;
+    if (a.bgStyle==2) {
+        ambientField(pixels,cols,rows,phase,intensity,baseColor,palette);
+    } else {
     auto lobe=[](float dx,float dy) {
         float q=1.f+4.f*dx*dx+3.2f*dy*dy;
         return 1.f/(q*q);
@@ -268,6 +343,7 @@ void drawAmbientBackground(
             };
             pixels[j*cols+i]=0xff000000u|(channel(&Color::r)<<16)|(channel(&Color::g)<<8)|channel(&Color::b);
         }
+    }
     }
     winrt::com_ptr<ID2D1Bitmap> map;
     check_hresult(rt->CreateBitmap(SizeU(cols,rows),pixels.data(),cols*4,
@@ -300,6 +376,7 @@ Renderer::Renderer() {
 
 void Renderer::discard() {
     fallbackIcon=nullptr;
+    outgoing=nullptr;
     image = nullptr;
     cached.reset();
     target = nullptr;
@@ -554,6 +631,15 @@ bool Renderer::draw(
     auto accent = t.accents.accent;
 
     if (cached != state.cover) {
+        // A new cover fades in over the old one. Identical bytes in a new buffer do not.
+        if (!cached || !state.cover || cached->bgra != state.cover->bgra) {
+            winrt::com_ptr<ID2D1Bitmap> before = image ? image : fallbackIcon;
+            if (before && visuals) {
+                motion_.style = motionStyle(visuals->look);
+                motion_.artworkChanged(now);
+                if (motion_.artMoving(now)) outgoing = before;
+            }
+        }
         image = nullptr;
         cached.reset();
         if (state.cover && state.cover->bgra.size() == Cover::size * Cover::size * 4) {
@@ -599,33 +685,34 @@ bool Renderer::draw(
     // 1:1 square album artwork with preserved aspect ratio and rounded corners.
     D2D1_RECT_F tile = toF(L.art);
     float tileRadius = L.immersive ? 6.5f : 9.f;
-    if (image) {
+    if (!image && !fallbackIcon) fallbackIcon=brand::mark(target.get(),128);
+    auto art = [&](ID2D1Bitmap* bitmap, float opacity, float scale) {
         winrt::com_ptr<ID2D1RoundedRectangleGeometry> clip;
         check_hresult(factory->CreateRoundedRectangleGeometry(RoundedRect(tile, tileRadius, tileRadius), clip.put()));
         winrt::com_ptr<ID2D1Layer> layer;
         check_hresult(target->CreateLayer(layer.put()));
-        target->PushLayer(LayerParameters(tile, clip.get()), layer.get());
-        target->DrawBitmap(image.get(), tile);
+        target->PushLayer(LayerParameters(tile, clip.get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                          Matrix3x2F::Identity(), opacity), layer.get());
+        if (scale != 1.f)
+            target->SetTransform(Matrix3x2F::Scale(scale, scale, Point2F((tile.left+tile.right)*.5f, (tile.top+tile.bottom)*.5f)));
+        target->DrawBitmap(bitmap, tile);
+        target->SetTransform(Matrix3x2F::Identity());
         target->PopLayer();
-        c.strokePill(tile, tileRadius, surface.border, 1.0f, 0.45f);
+    };
+    ID2D1Bitmap* current = image ? image.get() : fallbackIcon.get();
+    if (!motion_.artMoving(now)) outgoing = nullptr;
+    if (!current) {
+        c.pill(tile,tileRadius,surface.surface);
+    } else if (motion_.artMoving(now)) {
+        if (outgoing) art(outgoing.get(), 1.f, 1.f);
+        art(current, motion_.artOpacity(now), motion_.artScale(now));
+    } else if (image) {
+        art(current, 1.f, 1.f);
     } else {
-        // Keep fallback art out of the media cover and adaptive palette.
-        if (!fallbackIcon) {
-            auto wic=winrt::create_instance<IWICImagingFactory>(CLSID_WICImagingFactory);
-            if (auto handle=static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),
-                    MAKEINTRESOURCEW(101),IMAGE_ICON,128,128,0))) {
-                winrt::com_ptr<IWICBitmap> source;
-                auto result=wic->CreateBitmapFromHICON(handle,source.put());
-                DestroyIcon(handle);
-                winrt::com_ptr<IWICBitmapSource> premultiplied;
-                if (SUCCEEDED(result) && SUCCEEDED(WICConvertBitmapSource(
-                        GUID_WICPixelFormat32bppPBGRA,source.get(),premultiplied.put())))
-                    target->CreateBitmapFromWicBitmap(premultiplied.get(),fallbackIcon.put());
-            }
-        }
-        if (fallbackIcon) target->DrawBitmap(fallbackIcon.get(),tile);
-        else c.pill(tile,tileRadius,surface.surface);
+        // The official icon has its own rounded corners.
+        target->DrawBitmap(current,tile);
     }
+    if (image) c.strokePill(tile, tileRadius, surface.border, 1.0f, 0.45f);
 
     // Track title & top-right utility cluster.
     auto fallback = state.status == Status::empty ? L"Disconnected"
@@ -633,14 +720,30 @@ bool Renderer::draw(
                   : state.metadataPending || state.navigating ? L"Loading track…" : L"Unknown track";
     std::wstring_view titleText = state.status==Status::empty || state.status==Status::unavailable || state.title.empty() ? std::wstring_view(fallback) : std::wstring_view(state.title);
     titleClipped = c.measureClipped(titleText, titleFont.get(), float(std::max(1, L.title.right - L.title.left)));
-    c.text(titleText, titleFont.get(), toF(L.title), t.text.primary);
+    std::wstring_view artistText = state.status==Status::empty ? std::wstring_view(L"Spotify") : state.artist.empty() ? std::wstring_view(L"Waveledge") : std::wstring_view(state.artist);
+    motion_.observe(visuals ? motionStyle(visuals->look) : MotionStyle{}, now, titleText, artistText,
+                    state.status == Status::playing, chrome.hoverChild, bool(panel), L.immersive, style.fullLyrics != 0);
+    auto arriving = [&](D2D1_RECT_F r, theme::Color col, bool second) {
+        float in = motion_.textIn(now, second), drop = motion_.style.rise * (1.f - in);
+        r.top += drop; r.bottom += drop;
+        return std::pair{r, col.with_alpha(uint8_t(float(col.a) * motion_.textOpacity(now, second) + .5f))};
+    };
+    {
+        auto [r, col] = arriving(toF(L.title), t.text.primary, false);
+        c.text(titleText, titleFont.get(), r, col);
+    }
 
+    auto hot = [&](int child) { return motion_.hover(now, child); };
+    auto idle = [&](int child) { return mix(t.text.muted, t.text.primary, hot(child)); };
     auto drawUtilBtn = [&](Area a, int childId, bool active) {
         D2D1_RECT_F r = RectF(float(a.x), float(a.y), float(a.x + a.w), float(a.y + a.h));
+        float amount = hot(childId);
         if (active) {
             c.pill(r, 6.f, t.accents.accent_subtle);
-        } else if (chrome.hoverChild == childId) {
-            c.pill(r, 6.f, t.controls.hover_bg, 0.85f);
+        } else if (amount > 0.f) {
+            float inset = motion_.style.ripple ? 4.f * (1.f - amount) : 0.f;
+            r = RectF(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset);
+            c.pill(r, 6.f, t.controls.hover_bg, 0.85f * amount);
         }
     };
 
@@ -656,7 +759,7 @@ bool Renderer::draw(
         c.drawImmersiveButtonIcon(
             L.immersiveToggle.x + L.immersiveToggle.w * 0.5f,
             L.immersiveToggle.y + L.immersiveToggle.h * 0.5f,
-            chrome.hoverChild == immersiveToggleChildId ? t.text.primary : t.text.muted);
+            idle(immersiveToggleChildId));
     } else {
         // Explicit labeled return-to-Classic action in Immersive header.
         D2D1_RECT_F cr = RectF(float(L.immersiveToggle.x), float(L.immersiveToggle.y),
@@ -689,29 +792,31 @@ bool Renderer::draw(
         L.floatingToggle.x + L.floatingToggle.w * 0.5f,
         L.floatingToggle.y + L.floatingToggle.h * 0.5f,
         chrome.floatingActive,
-        chrome.floatingActive ? accent : (chrome.hoverChild == floatingToggleChildId ? t.text.primary : t.text.muted),
+        chrome.floatingActive ? accent : idle(floatingToggleChildId),
         chrome.floatingActive ? surface.background : surface.surface);
 
     drawUtilBtn(L.settings, settingsChildId, false);
     c.text(L"\uE713", smallIcons.get(),
            RectF(float(L.settings.x), float(L.settings.y),
                  float(L.settings.x + L.settings.w), float(L.settings.y + L.settings.h)),
-           chrome.hoverChild == settingsChildId ? t.text.primary : t.text.muted,
+           idle(settingsChildId),
            DWRITE_TEXT_ALIGNMENT_CENTER);
 
     drawUtilBtn(L.close, closeChildId, false);
     c.drawCloseIcon(
         L.close.x + L.close.w * 0.5f,
         L.close.y + L.close.h * 0.5f,
-        chrome.hoverChild == closeChildId ? t.text.primary : t.text.muted);
+        idle(closeChildId));
 
     // Artist(s) line preserved verbatim with crisp single-line ellipsis.
-    std::wstring_view artistText = state.status==Status::empty ? std::wstring_view(L"Spotify") : state.artist.empty() ? std::wstring_view(L"Waveledge") : std::wstring_view(state.artist);
     artistClipped = !state.artist.empty() && c.measureClipped(artistText, artistFont.get(), float(std::max(1, L.artist.right - L.artist.left)));
-    c.text(artistText, artistFont.get(), toF(L.artist), t.text.secondary);
+    {
+        auto [r, col] = arriving(toF(L.artist), t.text.secondary, true);
+        c.text(artistText, artistFont.get(), r, col);
+    }
 
     // Progress seek & optional volume sliders.
-    auto slider = [&](Area a, double value, bool available, bool hovered) {
+    auto slider = [&](Area a, double value, bool available, float hovered) {
         if (a.w <= 0) return;
         float x = float(a.x), y = float(a.y) + a.h * 0.5f;
         auto preview = ui.preview(state, a.action);
@@ -722,15 +827,15 @@ bool Renderer::draw(
             c.pill(RectF(x, y - 2.f, position, y + 2.f), 2.f, available ? fill : t.text.muted);
         }
         if (available) {
-            c.dot(position, y, preview ? 4.6f : (hovered ? 4.4f : 3.4f), fill);
+            c.dot(position, y, preview ? 4.6f : 3.4f + hovered, fill);
         }
     };
 
     auto duration = state.clock.duration();
     auto pos = state.clock.position(now);
-    slider(L.playback[0], duration > 0 ? pos / duration : 0.0, enabled(state, seek), chrome.hoverChild == 1);
+    slider(L.playback[0], duration > 0 ? pos / duration : 0.0, enabled(state, seek), hot(1));
     if (L.showVolumeSlider) {
-        slider(L.playback[playbackChildren - 1], state.audio ? state.audio.level : 0.0, enabled(state, volume), chrome.hoverChild == playbackChildren);
+        slider(L.playback[playbackChildren - 1], state.audio ? state.audio.level : 0.0, enabled(state, volume), hot(playbackChildren));
     }
 
     if (duration > 0) {
@@ -750,7 +855,8 @@ bool Renderer::draw(
         auto a = L.playback[idx];
         if (a.action == seek || a.action == volume) continue;
         bool available = enabled(state, a.action);
-        bool hovered = (chrome.hoverChild == idx + 1) && available;
+        float hovered = available ? hot(idx + 1) : 0.f;
+        bool pressed = available && chrome.pressedChild == idx + 1;
         float cx = a.x + a.w * 0.5f, cy = a.y + a.h * 0.5f;
         auto fg = available ? t.text.primary : t.controls.disabled_fg;
 
@@ -760,27 +866,46 @@ bool Renderer::draw(
             if (on) {
                 c.pill(RectF(float(a.x), float(a.y), float(a.x + a.w), float(a.y + a.h)), 6.f, t.accents.accent_subtle);
                 fg = accent;
-            } else if (hovered) {
-                c.pill(RectF(float(a.x), float(a.y), float(a.x + a.w), float(a.y + a.h)), 6.f, t.controls.hover_bg, 0.75f);
+            } else if (hovered > 0.f) {
+                c.pill(RectF(float(a.x), float(a.y), float(a.x + a.w), float(a.y + a.h)), 6.f, t.controls.hover_bg, 0.75f * hovered);
             }
             c.text(L"\uE8B1", icons.get(),
                    RectF(cx - 12.f, cy - 12.f, cx + 12.f, cy + 12.f), fg, DWRITE_TEXT_ALIGNMENT_CENTER);
             break;
         }
         case previous:
-            if (hovered) c.dot(cx, cy, 13.f, t.controls.hover_bg, 0.75f);
+            if (pressed) c.dot(cx, cy, 12.f, t.controls.hover_bg);
+            else if (hovered > 0.f) c.dot(cx, cy, 13.f, t.controls.hover_bg, 0.75f * hovered);
             c.drawSkip(cx, cy, false, fg);
             break;
         case play:
-            c.dot(cx, cy, hovered ? 16.5f : 15.5f, available ? accent : surface.surface);
-            c.drawPlayPause(cx, cy, state.status == Status::playing, available ? t.accents.on_accent : fg, !L.immersive);
+        {
+            float radius = 15.5f + hovered;
+            auto ink = available ? t.accents.on_accent : fg;
+            auto fill = available ? accent : surface.surface;
+            // Pressed changes the button, never the icon: the icon only follows confirmed state.
+            if (pressed) {
+                radius -= 1.5f;
+                fill = mix(fill, surface.background, .22f);
+            }
+            if (motion_.playMoving(now) && motion_.style.ripple) {
+                float p = motion_.playPhase(now), e = settle(p);
+                c.ink->SetColor(color(accent, .55f * (1.f - e)));
+                float ring = radius + 13.f * e;
+                target->DrawEllipse(Ellipse(Point2F(cx, cy), ring, ring), c.ink.get(), 2.2f - 1.4f * e);
+                radius *= 1.f - .12f * std::sin(3.14159265f * std::min(1.f, p * 2.f));
+            }
+            c.dot(cx, cy, radius, fill);
+            c.drawPlayPause(cx, cy, state.status == Status::playing, ink, !L.immersive);
             break;
+        }
         case next:
-            if (hovered) c.dot(cx, cy, 13.f, t.controls.hover_bg, 0.75f);
+            if (pressed) c.dot(cx, cy, 12.f, t.controls.hover_bg);
+            else if (hovered > 0.f) c.dot(cx, cy, 13.f, t.controls.hover_bg, 0.75f * hovered);
             c.drawSkip(cx, cy, true, fg);
             break;
         case mute:
-            if (hovered) c.pill(RectF(float(a.x), float(a.y), float(a.x + a.w), float(a.y + a.h)), 6.f, t.controls.hover_bg, 0.75f);
+            if (hovered > 0.f) c.pill(RectF(float(a.x), float(a.y), float(a.x + a.w), float(a.y + a.h)), 6.f, t.controls.hover_bg, 0.75f * hovered);
             c.drawSpeaker(cx - 1.f, cy, state.audio ? state.audio.level : 0.f,
                           state.audio.muted, fg, t.controls.pending_indicator);
             break;
@@ -814,14 +939,24 @@ bool Renderer::draw(
         c.pill(toF(L.offsetPlus), 5.f, surface.surface, L.immersive ? 0.78f : 1.0f);
         c.text(L"+", artistFont.get(), toF(L.offsetPlus), accent, DWRITE_TEXT_ALIGNMENT_CENTER);
 
+        float arrived = motion_.viewIn(now);
+        winrt::com_ptr<ID2D1Layer> veil;
+        if (arrived < 1.f) {
+            check_hresult(target->CreateLayer(veil.put()));
+            target->PushLayer(LayerParameters(InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                              Matrix3x2F::Identity(), motion_.viewOpacity(now)), veil.get());
+        }
         if (L.immersive && style.fullLyrics && !lp.message && lp.verses && !lp.verses->empty()) {
             drawPage(lp,t,style,now,toF(L.lyricsBox),chrome,L.resume);
         } else {
             page={};
+            if (arrived < 1.f) target->SetTransform(Matrix3x2F::Translation(0.f, motion_.style.rise * (1.f - arrived)));
             lyrics(lp, t, style, now, visuals ? &visuals->lines : nullptr,
                toF(L.lyricsBox), L.immersive ? LyricSurface::Immersive : LyricSurface::Embedded,
                chrome.hoverLyric, chrome.lyricSeekEnabled, &hits_);
+            target->SetTransform(Matrix3x2F::Identity());
         }
+        if (veil) target->PopLayer();
     }
 
     // Painted in the player, with no window, focus or hit region of its own.

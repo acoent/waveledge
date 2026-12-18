@@ -1,6 +1,6 @@
-# Building Waveledge 2.0
+# Building Waveledge 2.1
 
-The Windows x64 distribution contains Waveledge.exe, [LICENSE](../LICENSE) and [NOTICES-2.0.txt](NOTICES-2.0.txt). The Python and Qt notices apply to the separate 1.x distribution.
+The Windows x64 distribution contains Waveledge.exe, [LICENSE](../LICENSE) and [NOTICES-2.1.txt](NOTICES-2.1.txt). The Python and Qt notices apply to the separate 1.x distribution.
 
 ## From source
 

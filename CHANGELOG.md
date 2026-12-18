@@ -1,5 +1,17 @@
 # Release notes
 
+## 2.1.0
+
+A clearer Settings window, motion you can tell apart, and a new Ambient background.
+
+- Settings is redesigned: plain descriptions, previews of each theme and lyric view, and a reason beside any option that is unavailable. The window fits your screen and scrolls when it needs to.
+- Off, Subtle, Standard and Expressive motion now each behave differently. Choosing one plays it once in the player.
+- The Ambient background is rebuilt: soft color from the album cover, drifting slowly. It has its own movement control, separate from interface motion, and comes to rest while playback is paused.
+- Play, Previous and Next in the player respond to a click at once. The icon still changes only when Spotify confirms the new state.
+- Lyric view names match in Settings and the tray menu.
+
+Settings from 2.0 carry over. If you had motion turned off, the Ambient background stays still after upgrading. Exit 2.0 from its tray menu before starting 2.1.
+
 ## 2.0.0
 
 Waveledge moves from Python and Qt to a native Windows x64 application. The ZIP contains one executable and its license notices.

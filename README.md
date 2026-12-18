@@ -9,7 +9,7 @@
 
 **Waveledge** keeps Spotify controls and lyrics within reach on Windows. Change tracks from a compact always-on-top player, float the current verse over your work, or give the whole song the screen.
 
-[Website](https://waveledge.frevex.com) · [Download for Windows x64](https://github.com/acoent/waveledge/releases/latest) · [Set up lyrics](#set-up-lyrics) · [What's new in 2.0](CHANGELOG.md)
+[Website](https://waveledge.frevex.com) · [Download for Windows x64](https://github.com/acoent/waveledge/releases/latest) · [Set up lyrics](#set-up-lyrics) · [What's new in 2.1](CHANGELOG.md)
 
 ## Three ways to listen
 
@@ -31,23 +31,23 @@ Switch between **Focus** and **Full lyrics**. Scroll or drag the scrollbar to re
 
 Keep lyrics visible while the player is tucked away. Open **Settings → Floating** to move or resize the overlay, set its background opacity or let clicks pass through. Choose **Restore overlay** to bring it back to the primary display in editing mode.
 
-Choose a dark, light, OLED or artwork-based theme. Adjust type, alignment, glow and motion in Settings. The examples above use synthetic track information and artwork.
+Choose a dark, light, OLED or artwork-based theme, and a solid, gradient or slowly moving Ambient background. Adjust type, alignment, glow and motion in Settings. The examples above use synthetic track information and artwork.
 
-## Install Waveledge 2.0
+## Install Waveledge 2.1
 
 The same steps, with a direct download button, are at [waveledge.frevex.com](https://waveledge.frevex.com/#download).
 
 You’ll need an **x64 Windows PC** and the [Spotify desktop app](https://www.spotify.com/download/windows/). Windows 11 is recommended. The underlying [Windows media interface](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager) requires Windows 10 version 1809 or later. Compatibility with every Windows 10 build has not been verified.
 
-1. Open [Releases](https://github.com/acoent/waveledge/releases) and find **Waveledge 2.0.0**. Download `Waveledge-2.0.0-windows-x64.zip` from **Assets**.
+1. Open [Releases](https://github.com/acoent/waveledge/releases) and find **Waveledge 2.1.0**. Download `Waveledge-2.1.0-windows-x64.zip` from **Assets**.
 2. Compare the ZIP’s SHA-256 with the release notes. The Windows executable is unsigned.
 
    ```powershell
-   Get-FileHash .\Waveledge-2.0.0-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\Waveledge-2.1.0-windows-x64.zip -Algorithm SHA256
    ```
 
 3. Extract the ZIP to its own folder and run **Waveledge.exe**. No installer, Python, Qt or separate Visual C++ runtime installation is required. Because the app is unsigned, Windows SmartScreen may say *Windows protected your PC*. If you downloaded it from this repository’s releases, choose **More info**, then **Run anyway**.
-4. Start playback in Spotify. If you’re upgrading from 1.x, exit the previous version from its tray menu first. You can keep its folder separately.
+4. Start playback in Spotify. If you’re upgrading, exit the previous version from its tray menu first. Settings from 2.0 carry over. You can keep the older folder separately.
 
 By default, **×** hides the player. Click the notification-area icon to show it again. Right-click it to restore the player’s position and opacity or choose **Exit**. Launching Waveledge again asks the running copy to show its player.
 

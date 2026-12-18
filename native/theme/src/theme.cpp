@@ -275,10 +275,10 @@ ResolvedMotion resolve_motion(const MotionSettings& motion) noexcept {
 
     switch (motion.intensity) {
     case MotionIntensity::subtle:
-        out.duration_scale = 0.6f;
+        out.duration_scale = 0.35f;
         out.transition_ms = 110;
-        out.lyric_scroll_ms = 160;
-        out.palette_crossfade_ms = 200;
+        out.lyric_scroll_ms = 150;
+        out.palette_crossfade_ms = 180;
         break;
     case MotionIntensity::standard:
         out.duration_scale = 1.0f;
@@ -287,10 +287,10 @@ ResolvedMotion resolve_motion(const MotionSettings& motion) noexcept {
         out.palette_crossfade_ms = 320;
         break;
     case MotionIntensity::expressive:
-        out.duration_scale = 1.25f;
-        out.transition_ms = 225;
-        out.lyric_scroll_ms = 325;
-        out.palette_crossfade_ms = 400;
+        out.duration_scale = 2.0f;
+        out.transition_ms = 420;
+        out.lyric_scroll_ms = 540;
+        out.palette_crossfade_ms = 640;
         break;
     case MotionIntensity::off:
         break;

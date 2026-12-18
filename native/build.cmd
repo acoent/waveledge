@@ -25,6 +25,8 @@ cl %FLAGS% /I..\src ..\tests\controls.cpp /Fecontrols.exe || exit /b 1
 controls.exe || exit /b 1
 cl %FLAGS% /I..\src ..\tests\view.cpp ..\src\render.cpp /Fetestrender.exe /link waveledge.res windowsapp.lib ole32.lib user32.lib dwrite.lib ..\theme\out\wave_theme.lib d2d1.lib windowscodecs.lib || exit /b 1
 testrender.exe || exit /b 1
+cl %FLAGS% /I..\src ..\tests\motion.cpp render.obj /Femotion.exe /link waveledge.res windowsapp.lib ole32.lib user32.lib dwrite.lib ..\theme\out\wave_theme.lib d2d1.lib windowscodecs.lib || exit /b 1
+motion.exe || exit /b 1
 cl %FLAGS% /I..\src ..\tests\lifecycle_test.cpp ..\src\settings.cpp ..\src\lifecycle.cpp /Felifecycle_test.exe /link comdlg32.lib user32.lib shell32.lib ole32.lib uuid.lib windowsapp.lib || exit /b 1
 lifecycle_test.exe || exit /b 1
 cl %FLAGS% /I..\src ..\tests\stress.cpp render.obj settings.obj /Festress.exe /link waveledge.res windowsapp.lib oleacc.lib oleaut32.lib uuid.lib user32.lib shell32.lib ole32.lib ..\theme\out\wave_theme.lib d2d1.lib dwrite.lib windowscodecs.lib psapi.lib || exit /b 1
@@ -38,6 +40,8 @@ cl %FLAGS% /I..\src /DWAVE_INTEGRATION ..\tests\lyrics_integration.cpp ..\tests\
 lyrics_integration.exe || exit /b 1
 cl %FLAGS% /I..\src ..\tests\visuals.cpp ..\src\overlay.cpp ..\src\lifecycle.cpp ..\src\settings_window.cpp stress.obj render.obj settings.obj /Fevisuals.exe /link waveledge.res windowsapp.lib comdlg32.lib dwmapi.lib oleacc.lib oleaut32.lib uuid.lib user32.lib shell32.lib ole32.lib gdi32.lib ..\theme\out\wave_theme.lib d2d1.lib dwrite.lib windowscodecs.lib psapi.lib || exit /b 1
 visuals.exe || exit /b 1
+cl %FLAGS% /I..\src ..\tests\settings_ui.cpp ..\src\settings_window.cpp render.obj settings.obj /Fesettings_ui.exe /link waveledge.res windowsapp.lib dwmapi.lib oleacc.lib oleaut32.lib uuid.lib user32.lib shell32.lib ole32.lib gdi32.lib ..\theme\out\wave_theme.lib d2d1.lib dwrite.lib windowscodecs.lib || exit /b 1
+settings_ui.exe || exit /b 1
 cl %FLAGS% /I..\src ..\src\overlay.cpp ..\src\lifecycle.cpp ..\src\settings.cpp ..\src\settings_window.cpp ..\src\audio.cpp ..\src\media.cpp ..\src\render.cpp ..\src\lyrics_controller.cpp ..\src\main.cpp ..\lyrics\out\wave_lyrics.lib winhttp.lib /FeWaveledgeNative.exe /link /subsystem:windows /incremental:no /opt:ref /opt:icf waveledge.res comdlg32.lib dwmapi.lib oleacc.lib oleaut32.lib shell32.lib uuid.lib windowsapp.lib ole32.lib user32.lib gdi32.lib dwrite.lib ..\theme\out\wave_theme.lib d2d1.lib windowscodecs.lib || exit /b 1
 cl %FLAGS% /I..\src ..\tests\desktop.cpp overlay.obj lifecycle.obj settings.obj settings_window.obj audio.obj media.obj render.obj lyrics_controller.obj ..\lyrics\out\wave_lyrics.lib winhttp.lib /Fedesktop.exe /link /subsystem:console waveledge.res /incremental:no /opt:ref /opt:icf comdlg32.lib dwmapi.lib oleacc.lib oleaut32.lib shell32.lib uuid.lib windowsapp.lib ole32.lib user32.lib gdi32.lib dwrite.lib ..\theme\out\wave_theme.lib d2d1.lib windowscodecs.lib || exit /b 1
 desktop.exe || exit /b 1

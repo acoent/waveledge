@@ -41,7 +41,7 @@ public:
 };
 
 struct WinHttpConfig {
-    std::string user_agent = "Waveledge/2.0.0 (https://github.com/acoent/waveledge)";
+    std::string user_agent = "Waveledge/2.1.0 (https://github.com/acoent/waveledge)";
     bool allow_insecure_http_for_tests = false;
 };
 
@@ -71,7 +71,7 @@ private:
 
 struct LrcLibConfig {
     std::string base_url = "https://lrclib.net";
-    std::string user_agent = "Waveledge/2.0.0 (https://github.com/acoent/waveledge)";
+    std::string user_agent = "Waveledge/2.1.0 (https://github.com/acoent/waveledge)";
     std::size_t max_response_bytes = 1024u * 1024u;
     std::size_t max_search_candidates = 20u;
     MatchOptions match_options{};

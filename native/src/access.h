@@ -89,7 +89,7 @@ public:
         if (i==lyricsToggleChildId && immersiveActive && *immersiveActive)
             return string(out,fullLyrics && *fullLyrics?L"Focus view":L"Full lyrics view");
         if (i==lyricsToggleChildId)
-            return string(out,(lyricsExpanded && *lyricsExpanded)?L"Collapse lyrics":L"Expand lyrics");
+            return string(out,(lyricsExpanded && *lyricsExpanded)?L"Hide lyrics in player":L"Show lyrics in player");
         if (i==immersiveToggleChildId)
             return string(out,(immersiveActive && *immersiveActive)?L"Exit immersive lyrics":L"Immersive lyrics");
         if (i==floatingToggleChildId) return string(out,L"Floating lyrics");

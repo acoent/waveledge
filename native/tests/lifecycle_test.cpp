@@ -269,5 +269,27 @@ int wmain(int argc,wchar_t** argv) {
     }
     Instance next;
     assert(next.acquire(name.c_str()));
+    { // 2.1: Ambient motion no longer follows the interface profile.
+        auto home=fs::current_path()/(L"ambient-migration-"+std::to_wstring(GetCurrentProcessId()));
+        fs::create_directories(home);
+        auto file=home/L"settings.ini";
+        Settings old; old.look.motion=0; old.look.bgStyle=2; old.look.bgMotion=55;
+        assert(saveSettings(file,old));
+        auto loaded=loadSettings(file);
+        adoptIndependentAmbientMotion(file,loaded);
+        assert(loaded.values.look.bgMotion==0 && loadSettings(file).values.look.bgMotion==0);
+        auto chosen=loaded.values; chosen.look.bgMotion=40;
+        assert(saveSettings(file,chosen));
+        auto again=loadSettings(file);
+        adoptIndependentAmbientMotion(file,again);
+        assert(again.values.look.bgMotion==40);
+        fs::remove(home/L"ambient-motion-2.1");
+        chosen.look.motion=2;
+        assert(saveSettings(file,chosen));
+        auto standard=loadSettings(file);
+        adoptIndependentAmbientMotion(file,standard);
+        assert(standard.values.look.bgMotion==40);
+        fs::remove_all(home);
+    }
     puts("PASS settings, replacement failure, backup, lifecycle, geometry, duplicate process and cleanup");
 }

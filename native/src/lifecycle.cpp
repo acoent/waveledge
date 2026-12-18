@@ -150,7 +150,7 @@ Menu Tray::popup(bool visible,Settings const& s) const {
     gap(root);
     item(root,Menu::lyricsToggle,L"Enable lyrics",l.enabled);
     item(root,Menu::embedded,L"Lyrics in player",l.enabled && a.inlineLyrics);
-    item(root,Menu::immersiveToggle,L"Immersive lyrics mode",a.immersive);
+    item(root,Menu::immersiveToggle,L"Immersive lyrics",a.immersive);
     item(root,Menu::overlay,L"Floating lyrics",l.enabled && a.floating);
     auto overlay=sub(L"Floating window");
     item(overlay,Menu::editOverlay,L"Edit position & size…");

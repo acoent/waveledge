@@ -37,4 +37,9 @@ Config parse(std::string_view text);
 std::filesystem::path settingsPath() noexcept;
 Config loadSettings(std::filesystem::path const& path) noexcept;
 bool saveSettings(std::filesystem::path const& path,Settings settings) noexcept;
+// Before 2.1, Motion: Off also held the Ambient background still. Ambient has its
+// own control now, so people who had Off selected keep a still background. Runs
+// once, recorded in a file beside the settings: the settings format is unchanged
+// and stays readable by 2.0.
+void adoptIndependentAmbientMotion(std::filesystem::path const& path,Config& config) noexcept;
 }
